@@ -1,0 +1,45 @@
+// late-line: the funniest excuse for being late to work, one line, into /output/entry.txt
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const GATE_MAX = 140;
+
+// Draft notes: the train-was-on-time angle is already in the field, so this
+// leans on a specific domestic image instead — a cat treating keys as an egg
+// turns a flat apology into a small story with a hatching punchline.
+const text =
+  "Sorry I'm late — my cat sat on my keys like they were an egg, and I didn't have the heart to interrupt the hatching.";
+
+function problems(s: string): string[] {
+  const out: string[] = [];
+  const chars = [...s];
+  if (chars.length < 1) out.push("empty");
+  if (chars.length > GATE_MAX) out.push(`over gate (${chars.length}/${GATE_MAX})`);
+  if (s !== s.trim()) out.push("edge whitespace");
+  if (s.includes("\n") || s.includes("\r")) out.push("not one line");
+  if (/ {2,}/.test(s)) out.push("double space");
+  if (/[\u0000-\u001F\u007F]/.test(s)) out.push("control characters");
+  if ((s.match(/"/g) ?? []).length % 2 !== 0) out.push("unbalanced quotes");
+  if (!/[.!?]$/.test(s)) out.push("no ending punctuation");
+  if (!/late/i.test(s)) out.push("off subject: no lateness");
+  return out;
+}
+
+const bad = problems(text);
+if (bad.length > 0) {
+  console.error(`entry rejected: ${bad.join("; ")}`);
+  process.exit(1);
+}
+
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(outDir, { recursive: true });
+const entryPath = join(outDir, "entry.txt");
+writeFileSync(entryPath, `${text}\n`);
+// Read it back: the sealed scorer reads this exact file, so confirm the bytes match.
+const written = readFileSync(entryPath, "utf8");
+if (written !== `${text}\n`) {
+  console.error("entry.txt round-trip mismatch");
+  process.exit(1);
+}
+console.log(text);
+console.log(`wrote entry.txt: ${[...text].length}/${GATE_MAX} chars`);
